@@ -1,0 +1,750 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>N.E.X.U.S. // V5 GUARDIA</title>
+  <meta name="theme-color" content="#05080f" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="N.E.X.U.S." />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/png" sizes="64x64" href="favicon.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png" />
+  <style>
+    :root {
+      --bg: #05080f;
+      --panel: #0b111e;
+      --accent: #00e5ff;
+      --accent-dim: rgba(0, 229, 255, 0.14);
+      --text: #e2f1f8;
+      --muted: #6c8299;
+      --danger: #ff4b5c;
+      --ok: #00e676;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 20px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .brand { font-size: 13px; letter-spacing: 4px; color: var(--accent); font-weight: 600; }
+    .controls { display: flex; gap: 8px; flex-wrap: wrap; }
+    button {
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid rgba(0, 229, 255, 0.35);
+      padding: 7px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 11px;
+      letter-spacing: 1px;
+      transition: 0.2s;
+    }
+    button:hover { background: var(--accent-dim); border-color: var(--accent); }
+    button.active { background: var(--accent); color: #000; font-weight: 600; }
+
+    main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 16px 20px;
+      overflow-y: auto;
+    }
+
+    /* Núcleo HUD */
+    .core-wrapper {
+      position: relative;
+      width: 200px;
+      height: 200px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      user-select: none;
+    }
+    .ring { position: absolute; border-radius: 50%; border: 2px solid var(--accent); transition: 0.25s; }
+    .ring-1 { width: 200px; height: 200px; border-style: dashed; opacity: 0.35; animation: spin 16s linear infinite; }
+    .ring-2 { width: 152px; height: 152px; border-color: transparent var(--accent) transparent var(--accent); animation: spin-rev 9s linear infinite; }
+    .core {
+      width: 88px; height: 88px; border-radius: 50%;
+      background: radial-gradient(circle, var(--accent) 0%, transparent 72%);
+      box-shadow: 0 0 35px rgba(0, 229, 255, 0.45);
+      transition: transform 0.15s, box-shadow 0.15s;
+    }
+    /* Estados */
+    .standby .ring-1 { border-color: var(--accent); opacity: 0.5; }
+    .standby .core { transform: scale(1.03); box-shadow: 0 0 42px rgba(0, 229, 255, 0.6); }
+    .armed .ring-1 { border-color: var(--ok); opacity: 0.85; }
+    .armed .core { transform: scale(1.15); box-shadow: 0 0 65px var(--ok); }
+    .speaking .core { animation: pulse 0.45s infinite alternate; }
+    .thinking .ring-2 { animation: spin-rev 1s linear infinite; }
+    .alarm .core { background: radial-gradient(circle, var(--danger) 0%, rgba(255,75,92,0.15) 70%); box-shadow: 0 0 65px var(--danger); }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+    @keyframes spin-rev { to { transform: rotate(-360deg); } }
+    @keyframes pulse { from { transform: scale(1); } to { transform: scale(1.22); } }
+
+    .status { margin-top: 18px; font-size: 11px; letter-spacing: 3px; color: var(--muted); text-transform: uppercase; text-align: center; }
+    .hint { margin-top: 4px; font-size: 11px; color: rgba(226,241,248,0.48); text-align: center; }
+    .sync-badge { margin-top: 4px; font-size: 10px; letter-spacing: 1.5px; color: var(--ok); opacity: 0.85; }
+
+    .output-box {
+      margin-top: 16px;
+      width: 100%;
+      max-width: 700px;
+      background: rgba(11, 17, 30, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 10px;
+      padding: 16px;
+      max-height: 210px;
+      overflow-y: auto;
+    }
+    .user-heard {
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 8px;
+      font-style: italic;
+    }
+    .transcript {
+      font-size: 15px;
+      line-height: 1.55;
+      white-space: pre-wrap;
+      color: var(--text);
+    }
+
+    .input-bar { width: 100%; max-width: 700px; display: flex; gap: 8px; margin-top: 14px; }
+    .input-bar input {
+      flex: 1; background: var(--panel); border: 1px solid rgba(255, 255, 255, 0.15);
+      color: var(--text); padding: 11px 14px; border-radius: 8px; outline: none; font-size: 14px;
+    }
+    .input-bar input:focus { border-color: var(--accent); }
+
+    /* Drawer lateral */
+    .drawer {
+      position: fixed; top: 0; right: -360px; width: 340px; max-width: 90vw; height: 100vh;
+      background: var(--panel); border-left: 1px solid rgba(255, 255, 255, 0.12);
+      padding: 20px; transition: right 0.3s ease; overflow-y: auto; z-index: 20;
+    }
+    .drawer.open { right: 0; }
+    .drawer h3 { font-size: 11px; letter-spacing: 2px; color: var(--accent); margin: 18px 0 8px; text-transform: uppercase; }
+    .item {
+      background: rgba(255,255,255,0.03); border: 1px solid rgba(255, 255, 255, 0.08);
+      padding: 10px; border-radius: 6px; margin-bottom: 8px; font-size: 13px;
+      display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;
+    }
+    .item small { display: block; color: var(--accent); font-size: 11px; margin-top: 4px; }
+    .item button { padding: 2px 6px; font-size: 11px; border-color: var(--danger); color: var(--danger); }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.75);
+      display: none; align-items: center; justify-content: center; z-index: 30;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: var(--panel); border: 1px solid rgba(0, 229, 255, 0.35);
+      border-radius: 10px; padding: 22px; width: 92%; max-width: 440px;
+    }
+    .modal h2 { font-size: 13px; letter-spacing: 3px; color: var(--accent); margin-bottom: 14px; }
+    .field { margin-bottom: 12px; }
+    .field label { display: block; font-size: 11px; color: var(--muted); margin-bottom: 5px; letter-spacing: 1px; }
+    .field input {
+      width: 100%; background: var(--bg); border: 1px solid rgba(255, 255, 255, 0.15);
+      color: var(--text); padding: 9px 10px; border-radius: 6px; font-size: 13px; outline: none;
+    }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="brand">N.E.X.U.S. // V5 GUARDIA</div>
+    <div class="controls">
+      <button id="btnLive">ACTIVAR GUARDIA</button>
+      <button id="btnSync">SINCRONIZAR</button>
+      <button id="btnDrawer">ARCHIVOS</button>
+      <button id="btnConfig">CONFIG</button>
+    </div>
+  </header>
+
+  <main>
+    <div class="core-wrapper" id="hudCore" title="Toca para activar guardia o interrumpir">
+      <div class="ring ring-1"></div>
+      <div class="ring ring-2"></div>
+      <div class="core"></div>
+    </div>
+    <div class="status" id="statusText">APAGADO</div>
+    <div class="hint" id="hintText">Pulsa ACTIVAR GUARDIA una vez. Solo responderá cuando digas "Nexus".</div>
+    <div class="sync-badge" id="syncBadge">MODO LOCAL</div>
+
+    <div class="output-box">
+      <div class="user-heard" id="userHeard"></div>
+      <div class="transcript" id="responseText">Sistemas en modo guardia listos, señor. Actíveme y solo intervendré cuando pronuncie mi nombre.</div>
+    </div>
+
+    <div class="input-bar">
+      <input type="text" id="textInput" placeholder="O escribe una orden aquí..." />
+      <button id="btnSend">ENVIAR</button>
+    </div>
+  </main>
+
+  <aside class="drawer" id="drawer">
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <span class="brand">BASE DE DATOS</span>
+      <button id="btnCloseDrawer">X</button>
+    </div>
+    <h3>Recordatorios</h3>
+    <div id="listReminders"></div>
+    <h3>Notas</h3>
+    <div id="listNotes"></div>
+    <h3>Memoria Guardada</h3>
+    <div id="listMemory"></div>
+  </aside>
+
+  <div class="modal-backdrop" id="configModal">
+    <div class="modal">
+      <h2>CONFIGURACIÓN DEL NÚCLEO</h2>
+      <div class="field">
+        <label>GEMINI API KEY (OBLIGATORIA)</label>
+        <input type="password" id="cfgGemini" placeholder="AIza..." />
+      </div>
+      <div class="field">
+        <label>GOOGLE APPS SCRIPT URL (NUBE)</label>
+        <input type="text" id="cfgSheetUrl" placeholder="https://script.google.com/macros/s/.../exec" />
+      </div>
+      <div class="field">
+        <label>ELEVENLABS API KEY (VOZ ULTRA RÁPIDA - OPCIONAL)</label>
+        <input type="password" id="cfgElevenKey" placeholder="sk_..." />
+      </div>
+      <div class="field">
+        <label>ELEVENLABS VOICE ID (POR DEFECTO: DANIEL)</label>
+        <input type="text" id="cfgVoiceId" placeholder="onwK4e9ZLuTAKqWW03F9" />
+      </div>
+      <div class="modal-actions">
+        <button id="btnCancelCfg">CANCELAR</button>
+        <button id="btnSaveCfg" class="active">GUARDAR</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const hudCore = document.getElementById('hudCore');
+    const statusText = document.getElementById('statusText');
+    const hintText = document.getElementById('hintText');
+    const syncBadge = document.getElementById('syncBadge');
+    const userHeard = document.getElementById('userHeard');
+    const responseText = document.getElementById('responseText');
+    const textInput = document.getElementById('textInput');
+    const btnLive = document.getElementById('btnLive');
+    const drawer = document.getElementById('drawer');
+    const configModal = document.getElementById('configModal');
+
+    // Mantiene compatibilidad exacta con tus claves guardadas en V4
+    let config = JSON.parse(localStorage.getItem('nexus_cfg_v2') || '{}');
+    let items = JSON.parse(localStorage.getItem('nexus_items_v2') || '[]');
+    let history = [];
+
+    // Estados de guardia permanente
+    let guardActive = false;       // Micrófono encendido en guardia
+    let awaitingCommand = false;   // true solo durante 10s si dijiste únicamente "Nexus"
+    let commandTimer = null;
+    let isSpeaking = false;
+    let isThinking = false;
+    let recognition = null;
+    let abortCtrl = null;
+    let wakeLock = null;
+
+    // Cola de audio por frases (baja latencia)
+    let speechQueue = [];
+    let currentAudio = null;
+
+    // Variantes fonéticas que los navegadores suelen transcribir al decir "Nexus"
+    const WAKE_REGEX = /\b(nexus|nexos|nexo|lexus|necsus|neksus)\b/i;
+
+    function saveLocal() {
+      localStorage.setItem('nexus_items_v2', JSON.stringify(items));
+      renderDB();
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    }
+
+    function renderDB() {
+      const renderGroup = (elId, type) => {
+        const list = items.filter(x => x.type === type);
+        const el = document.getElementById(elId);
+        el.innerHTML = list.length
+          ? list.map(item => `
+              <div class="item">
+                <div>
+                  <span>${escapeHtml(item.content)}</span>
+                  ${item.dueTime ? `<small>⏰ ${item.dueTime.replace('T', ' ')}${item.notified ? ' (Avisado)' : ''}</small>` : ''}
+                </div>
+                <button onclick="deleteItem('${item.id}')">x</button>
+              </div>`).join('')
+          : '<div style="color:#6c8299;font-size:12px;">Sin registros</div>';
+      };
+      renderGroup('listReminders', 'REMINDER');
+      renderGroup('listNotes', 'NOTE');
+      renderGroup('listMemory', 'MEMORY');
+    }
+
+    // --- MANTENER PANTALLA ACTIVA (WAKE LOCK) ---
+    async function requestWakeLock() {
+      try {
+        if ('wakeLock' in navigator) {
+          wakeLock = await navigator.wakeLock.request('screen');
+        }
+      } catch {}
+    }
+
+    function releaseWakeLock() {
+      if (wakeLock) { wakeLock.release().catch(() => {}); wakeLock = null; }
+    }
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && guardActive) requestWakeLock();
+    });
+
+    // --- NUBE ---
+    async function syncFromCloud() {
+      if (!config.sheetUrl) { syncBadge.textContent = 'MODO LOCAL'; return; }
+      syncBadge.textContent = 'SINCRONIZANDO...';
+      try {
+        const res = await fetch(config.sheetUrl);
+        const json = await res.json();
+        if (json.ok && Array.isArray(json.data)) {
+          items = json.data.reverse();
+          saveLocal();
+          syncBadge.textContent = 'NUBE CONECTADA';
+        }
+      } catch {
+        syncBadge.textContent = 'ERROR DE NUBE (LOCAL ACTIVO)';
+      }
+    }
+
+    async function pushCloud(payload) {
+      if (!config.sheetUrl) return;
+      try {
+        await fetch(config.sheetUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(payload)
+        });
+      } catch {}
+    }
+
+    async function addItem(type, content, dueTime = '') {
+      const item = {
+        id: String(Date.now()),
+        type,
+        content: content.trim(),
+        dueTime: dueTime === 'NONE' ? '' : dueTime.trim(),
+        notified: false,
+        createdAt: new Date().toISOString()
+      };
+      items.unshift(item);
+      saveLocal();
+      await pushCloud({ action: 'add', item });
+    }
+
+    window.deleteItem = async (id) => {
+      items = items.filter(x => x.id !== id);
+      saveLocal();
+      await pushCloud({ action: 'delete', id });
+    };
+
+    function setState(state, label) {
+      hudCore.className = 'core-wrapper ' + state;
+      statusText.textContent = label;
+    }
+
+    function returnToStandby() {
+      clearTimeout(commandTimer);
+      awaitingCommand = false;
+      if (guardActive) {
+        setState('standby', 'EN GUARDIA — DI "NEXUS"');
+        startRecognitionSafe();
+      } else {
+        setState('', 'APAGADO');
+      }
+    }
+
+    function armForSingleCommand() {
+      awaitingCommand = true;
+      clearTimeout(commandTimer);
+      commandTimer = setTimeout(() => {
+        if (awaitingCommand && !isThinking && !isSpeaking) {
+          returnToStandby();
+        }
+      }, 10000);
+    }
+
+    // --- DETENER AUDIO / INTERRUMPIR ---
+    function stopSpeaking() {
+      speechQueue = [];
+      isSpeaking = false;
+      if (currentAudio) { currentAudio.pause(); currentAudio = null; }
+      window.speechSynthesis.cancel();
+      if (abortCtrl) { abortCtrl.abort(); abortCtrl = null; }
+      isThinking = false;
+    }
+
+    // --- COLA DE VOZ EN STREAMING ---
+    function enqueueSpeech(sentence) {
+      const clean = sentence.replace(/\[ACTION:.*?\]/g, '').replace(/[*#`_]/g, '').trim();
+      if (!clean) return;
+      speechQueue.push(clean);
+      if (!isSpeaking) processSpeechQueue();
+    }
+
+    async function processSpeechQueue() {
+      if (speechQueue.length === 0) {
+        isSpeaking = false;
+        if (guardActive) {
+          if (awaitingCommand) {
+            setState('armed', 'LO ESCUCHO, SEÑOR...');
+            startRecognitionSafe();
+          } else {
+            returnToStandby();
+          }
+        } else {
+          setState('', 'APAGADO');
+        }
+        return;
+      }
+
+      isSpeaking = true;
+      stopRecognitionSafe();
+      const text = speechQueue.shift();
+      setState('speaking', 'HABLANDO');
+
+      if (config.elevenKey) {
+        try {
+          const voiceId = config.voiceId || 'onwK4e9ZLuTAKqWW03F9';
+          const res = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${voiceId}?optimize_streaming_latency=4`, {
+            method: 'POST',
+            headers: { 'xi-api-key': config.elevenKey, 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              text,
+              model_id: 'eleven_flash_v2_5',
+              voice_settings: { stability: 0.5, similarity_boost: 0.78 }
+            })
+          });
+          if (!res.ok) throw new Error('ElevenLabs error');
+          const blob = await res.blob();
+          currentAudio = new Audio(URL.createObjectURL(blob));
+          currentAudio.onended = () => processSpeechQueue();
+          currentAudio.onerror = () => processSpeechQueue();
+          await currentAudio.play();
+          return;
+        } catch {}
+      }
+
+      const utter = new SpeechSynthesisUtterance(text);
+      utter.lang = 'es-ES';
+      utter.rate = 1.08;
+      utter.pitch = 0.94;
+      utter.onend = () => processSpeechQueue();
+      utter.onerror = () => processSpeechQueue();
+      window.speechSynthesis.speak(utter);
+    }
+
+    // --- CEREBRO GEMINI EN STREAMING ---
+    async function askNexus(prompt) {
+      if (!config.geminiKey) {
+        const msg = 'Señor, configure su Gemini API Key en el botón CONFIG.';
+        responseText.textContent = msg;
+        enqueueSpeech(msg);
+        return;
+      }
+
+      clearTimeout(commandTimer);
+      awaitingCommand = false; // Al terminar esta orden, vuelve automáticamente a guardia
+      stopSpeaking();
+      isThinking = true;
+      setState('thinking', 'PROCESANDO ORDEN...');
+      userHeard.textContent = `Tú: "${prompt}"`;
+      responseText.textContent = '';
+
+      const nowLocal = new Date();
+      const pad = n => String(n).padStart(2, '0');
+      const currentIso = `${nowLocal.getFullYear()}-${pad(nowLocal.getMonth()+1)}-${pad(nowLocal.getDate())}T${pad(nowLocal.getHours())}:${pad(nowLocal.getMinutes())}`;
+
+      const systemPrompt = `Eres NEXUS, una IA asistente personal inspirada en el J.A.R.V.I.S. de Iron Man.
+Respondes por voz en español en tiempo real.
+Reglas:
+1. Responde de forma directa, natural y veloz en 1 a 3 oraciones cortas (salvo que te pidan detalle extenso).
+2. Tono formal, sereno y con sutil ingenio británico. Llama al usuario "señor".
+3. NO uses viñetas, asteriscos ni Markdown: habla como una persona real.
+4. Tienes Google Search en vivo para datos actuales.
+
+Hora local: ${currentIso}
+Registros del usuario: ${JSON.stringify(items.slice(0, 20))}
+
+Si el usuario pide guardar algo o abrir una web, añade AL FINAL (sin leerlo):
+[ACTION:NOTE|texto]
+[ACTION:MEMORY|dato]
+[ACTION:REMINDER|texto|YYYY-MM-DDTHH:MM] (usa NONE si no dio hora)
+[ACTION:OPEN|https://url]`;
+
+      history.push({ role: 'user', parts: [{ text: prompt }] });
+      if (history.length > 12) history = history.slice(-12);
+
+      abortCtrl = new AbortController();
+
+      try {
+        const res = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:streamGenerateContent?alt=sse&key=${config.geminiKey}`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            signal: abortCtrl.signal,
+            body: JSON.stringify({
+              system_instruction: { parts: [{ text: systemPrompt }] },
+              contents: history,
+              tools: [{ google_search: {} }],
+              generationConfig: {
+                thinkingConfig: { thinkingBudget: 0 },
+                temperature: 0.7
+              }
+            })
+          }
+        );
+
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+        let fullRaw = '';
+        let speakBuffer = '';
+
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+
+          const lines = buffer.split('\n');
+          buffer = lines.pop();
+
+          for (const line of lines) {
+            if (!line.startsWith('data: ')) continue;
+            const jsonStr = line.slice(6).trim();
+            if (!jsonStr || jsonStr === '[DONE]') continue;
+            try {
+              const parsed = JSON.parse(jsonStr);
+              const chunk = parsed?.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('') || '';
+              if (!chunk) continue;
+
+              fullRaw += chunk;
+              responseText.textContent = fullRaw.replace(/\[ACTION:.*?\]/g, '').trim();
+
+              speakBuffer += chunk;
+              if (!speakBuffer.includes('[ACTION:')) {
+                const match = speakBuffer.match(/^(.*?[.!?\n])(\s+|$)/s);
+                if (match) {
+                  enqueueSpeech(match[1]);
+                  speakBuffer = speakBuffer.slice(match[0].length);
+                }
+              }
+            } catch {}
+          }
+        }
+
+        const leftover = speakBuffer.replace(/\[ACTION:.*?\]/g, '').trim();
+        if (leftover) enqueueSpeech(leftover);
+
+        const remMatch = fullRaw.match(/\[ACTION:REMINDER\|(.*?)\|(.*?)\]/);
+        const openMatch = fullRaw.match(/\[ACTION:OPEN\|(https?:\/\/[^\]]+)\]/);
+        const otherMatch = fullRaw.match(/\[ACTION:(NOTE|MEMORY)\|(.*?)\]/);
+
+        if (remMatch) await addItem('REMINDER', remMatch[1], remMatch[2]);
+        else if (otherMatch) await addItem(otherMatch[1], otherMatch[2]);
+        if (openMatch) window.open(openMatch[1].trim(), '_blank', 'noopener');
+
+        const visibleReply = fullRaw.replace(/\[ACTION:.*?\]/g, '').trim();
+        history.push({ role: 'model', parts: [{ text: visibleReply }] });
+        isThinking = false;
+      } catch (err) {
+        isThinking = false;
+        if (err.name !== 'AbortError') {
+          responseText.textContent = 'Hubo una interferencia en el enlace, señor.';
+          enqueueSpeech('Hubo una interferencia en el enlace, señor.');
+        }
+      }
+    }
+
+    // --- RECONOCIMIENTO DE VOZ SOLO CON PALABRA CLAVE ("NEXUS") ---
+    function initSpeech() {
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRecognition) { alert('Usa Google Chrome o Microsoft Edge para el modo guardia por voz.'); return; }
+      recognition = new SpeechRecognition();
+      recognition.lang = 'es-ES';
+      recognition.continuous = false;
+      recognition.interimResults = false;
+
+      recognition.onresult = (event) => {
+        if (isSpeaking || isThinking) return;
+        const transcript = event.results[0][0].transcript.trim();
+        if (!transcript) return;
+
+        // Si acabas de decir solo "Nexus", ejecuta esta frase como tu orden y vuelve a guardia
+        if (awaitingCommand) {
+          askNexus(transcript);
+          return;
+        }
+
+        // En guardia normal: IGNORA todo lo que no incluya "Nexus"
+        const match = transcript.match(WAKE_REGEX);
+        if (!match) return;
+
+        const afterWake = transcript.slice(match.index + match[0].length).replace(/^[\s,.:;!?-]+/, '').trim();
+        if (afterWake.length >= 2) {
+          // Dijiste "Nexus, haz X" de corrido -> ejecuta al instante
+          askNexus(afterWake);
+        } else {
+          // Dijiste solo "Nexus" -> responde y espera 10s tu orden
+          userHeard.textContent = 'Tú: "Nexus"';
+          responseText.textContent = '¿Sí, señor?';
+          armForSingleCommand();
+          enqueueSpeech('¿Sí, señor?');
+        }
+      };
+
+      recognition.onerror = () => {
+        // Reinicia silenciosamente si hay silencio prolongado (no-speech) o micro-corte
+        if (guardActive && !isSpeaking && !isThinking) {
+          setTimeout(startRecognitionSafe, 350);
+        }
+      };
+
+      recognition.onend = () => {
+        if (guardActive && !isSpeaking && !isThinking) {
+          setTimeout(startRecognitionSafe, 180);
+        }
+      };
+    }
+
+    function startRecognitionSafe() {
+      if (!recognition || !guardActive || isSpeaking || isThinking) return;
+      try { recognition.start(); } catch {}
+    }
+
+    function stopRecognitionSafe() {
+      if (!recognition) return;
+      try { recognition.stop(); } catch {}
+    }
+
+    function toggleGuard() {
+      if (!recognition) initSpeech();
+      guardActive = !guardActive;
+      if (guardActive) {
+        requestWakeLock();
+        btnLive.classList.add('active');
+        btnLive.textContent = 'DETENER GUARDIA';
+        hintText.textContent = 'Guardia activa 24/7 • Ignora ruido ambiental • Di "Nexus" + tu orden';
+        returnToStandby();
+      } else {
+        releaseWakeLock();
+        clearTimeout(commandTimer);
+        awaitingCommand = false;
+        stopSpeaking();
+        stopRecognitionSafe();
+        btnLive.classList.remove('active');
+        btnLive.textContent = 'ACTIVAR GUARDIA';
+        hintText.textContent = 'Pulsa ACTIVAR GUARDIA una vez. Solo responderá cuando digas "Nexus".';
+        setState('', 'APAGADO');
+      }
+    }
+
+    hudCore.onclick = () => {
+      if (!guardActive) {
+        toggleGuard();
+      } else if (isSpeaking || isThinking) {
+        stopSpeaking();
+        returnToStandby();
+      } else {
+        // Tocar el núcleo manualmente te deja darle una orden sin decir "Nexus"
+        armForSingleCommand();
+        setState('armed', 'LO ESCUCHO, SEÑOR...');
+        startRecognitionSafe();
+      }
+    };
+
+    document.addEventListener('keydown', (e) => {
+      if (e.code === 'Space' && document.activeElement !== textInput && guardActive && (isSpeaking || isThinking)) {
+        e.preventDefault();
+        stopSpeaking();
+        returnToStandby();
+      }
+    });
+
+    // Alarmas
+    setInterval(() => {
+      const now = new Date();
+      for (const item of items) {
+        if (item.type === 'REMINDER' && item.dueTime && !item.notified) {
+          const target = new Date(item.dueTime);
+          if (!isNaN(target) && now >= target) {
+            item.notified = true;
+            saveLocal();
+            pushCloud({ action: 'markNotified', id: item.id });
+            setState('alarm', 'ALERTA DE RECORDATORIO');
+            const msg = `Señor, le recuerdo su pendiente: ${item.content}.`;
+            responseText.textContent = msg;
+            enqueueSpeech(msg);
+          }
+        }
+      }
+    }, 15000);
+
+    btnLive.onclick = toggleGuard;
+    document.getElementById('btnSend').onclick = () => {
+      if (textInput.value.trim()) { askNexus(textInput.value.trim()); textInput.value = ''; }
+    };
+    textInput.addEventListener('keydown', e => { if (e.key === 'Enter') document.getElementById('btnSend').click(); });
+    document.getElementById('btnDrawer').onclick = () => drawer.classList.toggle('open');
+    document.getElementById('btnCloseDrawer').onclick = () => drawer.classList.remove('open');
+    document.getElementById('btnSync').onclick = syncFromCloud;
+
+    document.getElementById('btnConfig').onclick = () => {
+      document.getElementById('cfgGemini').value = config.geminiKey || '';
+      document.getElementById('cfgSheetUrl').value = config.sheetUrl || '';
+      document.getElementById('cfgElevenKey').value = config.elevenKey || '';
+      document.getElementById('cfgVoiceId').value = config.voiceId || 'onwK4e9ZLuTAKqWW03F9';
+      configModal.classList.add('open');
+    };
+    document.getElementById('btnCancelCfg').onclick = () => configModal.classList.remove('open');
+    document.getElementById('btnSaveCfg').onclick = () => {
+      config = {
+        geminiKey: document.getElementById('cfgGemini').value.trim(),
+        sheetUrl: document.getElementById('cfgSheetUrl').value.trim(),
+        elevenKey: document.getElementById('cfgElevenKey').value.trim(),
+        voiceId: document.getElementById('cfgVoiceId').value.trim() || 'onwK4e9ZLuTAKqWW03F9'
+      };
+      localStorage.setItem('nexus_cfg_v2', JSON.stringify(config));
+      configModal.classList.remove('open');
+      syncFromCloud();
+    };
+
+    renderDB();
+    syncFromCloud();
+  </script>
+</body>
+</html>
